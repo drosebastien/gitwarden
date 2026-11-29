@@ -7,7 +7,7 @@ import PaeUpdateLabelView from '@/components/PaeUpdateLabelView.vue'
 import { usePaeStore } from '@/stores/pae'
 import { useAuthStore } from '@/stores/auth'
 import { mapWithConcurrency } from '@/utils/async'
-import { getProject, getProjectCommits } from '@/services/gitlab/api'
+import { getProjectCommits } from '@/services/gitlab/api'
 
 const paeStore = usePaeStore()
 const authStore = useAuthStore()
@@ -70,7 +70,9 @@ const studentsRaw = computed(() => {
 const students = computed(() => studentsRaw.value.filter((v) => /^\d{5}$/.test(v)))
 const invalidStudents = computed(() => studentsRaw.value.filter((v) => !/^\d{5}$/.test(v)))
 
-function studentsChanged() {}
+function studentsChanged() {
+  resetLoading()
+}
 
 // ==================================================================
 //                       repositories pattern
@@ -101,7 +103,15 @@ const repositories = computed( () => {
 const projectsLoading = ref(false)
 const projectsWithCommits = ref([])
 const loadedProjectCount = ref(0)
+const loadingProgression = computed(() => (
+  Math.round(loadedProjectCount.value / repositories.value.length * 100)
+))
+const loadingError = ref()
 
+function resetLoading() {
+  projectsWithCommits.value = []
+  loadedProjectCount.value = 0
+}
 
 const canLoad = computed(() => {
   if (!gitlabGroup.value) return false
@@ -121,11 +131,18 @@ async function loadProjectsWithCommits() {
       10,
       async (repository) => {
         const projectPath = `${gitlabGroup.value.full_path}/${repository.name}`
-        const commits = await getProjectCommits(authStore.accessToken, projectPath)
+        try {
+          const commits = await getProjectCommits(authStore.accessToken, projectPath)
 
-        return {
-          repository: repository.name,
-          commits
+          return {
+            repository: repository.name,
+            commits
+          }
+        } catch(error) {
+          return {
+            repository: repository.name,
+            error
+          }
         }
       },
       (completed) => {
@@ -134,6 +151,7 @@ async function loadProjectsWithCommits() {
     )
   } catch (error) {
     console.error(error)
+    loadingError.value = error
 
   } finally {
     projectsLoading.value = false
@@ -232,37 +250,49 @@ function formatDate(dateStr) {
       <h2>4. Nom des dépôts</h2>
       <RepositoryPatternInput v-model="repositoryPattern" @validity-changed="patternChanged" />
     </section>
-    <button :disabled="!canLoad" @click="loadProjectsWithCommits">Charger les projets</button>
+    <button :disabled="!canLoad" @click="loadProjectsWithCommits">
+      {{
+        projectsLoading
+          ? "Chargement en cours"
+          : `Charger ${repositories.length} projets`
+      }}
+    </button>
     <section v-if="projectsLoading || loadedProjectCount">
       <h2>5. Dashboard des dépôts</h2>
-      <label>
-        Chargement des dépôts :
+      <div>
+        <p>Chargement {{ loadedProjectCount }} / {{ repositories.length }} — {{ loadingProgression }} %</p>
         <progress :max="repositories.length" :value="loadedProjectCount">
           {{ repositories.length / loadedProjectCount }} %
         </progress>
-      </label>
+        <p v-if="loadingError">
+          {{ loadingError }}
+        </p>
+      </div>
 
       <div v-for="repo in projectsWithCommits" :key="repo">
         <h3>{{ repo.repository }}</h3>
-          <table>
-            <tr>
-              <th>Title</th>
-              <th>Auteur</th>
-              <th>Date</th>
-              <th>Identifiant</th>
-              <th>#+</th>
-              <th>#-</th>
-              <th>#total</th></tr>
-            <tr v-for="commit in repo.commits" :key="commit">
-              <td>{{ commit.title }}</td>
-              <td>{{ commit.author_name }}</td>
-              <td>{{ formatDate(commit.authored_date) }}</td>
-              <td><a :href="commit.web_url">{{ commit.short_id }}</a></td>
-              <td>{{ commit.stats.additions }}</td>
-              <td>{{ commit.stats.deletions }}</td>
-              <td>{{ commit.stats.total }}</td>
-            </tr>
-          </table>
+        <p v-if="repo.error">
+          {{ repo.error }}
+        </p>
+        <table v-else>
+          <tr>
+            <th>Title</th>
+            <th>Auteur</th>
+            <th>Date</th>
+            <th>Identifiant</th>
+            <th>#+</th>
+            <th>#-</th>
+            <th>#total</th></tr>
+          <tr v-for="commit in repo.commits" :key="commit">
+            <td>{{ commit.title }}</td>
+            <td>{{ commit.author_name }}</td>
+            <td>{{ formatDate(commit.authored_date) }}</td>
+            <td><a :href="commit.web_url">{{ commit.short_id }}</a></td>
+            <td>{{ commit.stats.additions }}</td>
+            <td>{{ commit.stats.deletions }}</td>
+            <td>{{ commit.stats.total }}</td>
+          </tr>
+        </table>
       </div>
     </section>
   </BaseLayout>

@@ -75,7 +75,7 @@ function courseChanged() {
 
 const studentsText = ref('')
 
-const students = computed(() => {
+const teams = computed(() => {
   return [
     ...new Set(
       studentsText.value
@@ -104,7 +104,7 @@ const createStudentSubgroups = ref(false)
 const studentsWithoutGroup = computed(() => {
   if (!createStudentSubgroups.value) return []
 
-  return students.value.filter((matricule) => !studentGroupMap.value.has(matricule))
+  return teams.value.filter((matricule) => !studentGroupMap.value.has(matricule))
 })
 
 const requiredStudentGroups = computed(() => {
@@ -112,7 +112,7 @@ const requiredStudentGroups = computed(() => {
 
   return [
     ...new Set(
-      students.value.map((matricule) => studentGroupMap.value.get(matricule)).filter(Boolean),
+      teams.value.map((matricule) => studentGroupMap.value.get(matricule)).filter(Boolean),
     ),
   ].sort()
 })
@@ -131,7 +131,7 @@ const patternIsValid = ref(false)
 const repositories = computed(() => {
   if (!patternIsValid.value) return []
 
-  return students.value.map((matricule) => ({
+  return teams.value.map((matricule) => ({
     matricule,
     studentGroup: studentGroupMap.value.get(matricule) ?? null,
     name: repositoryPattern.value.replaceAll('{m}', matricule),
@@ -163,7 +163,7 @@ function resetPreparation() {
 
 const canPrepare = computed(() => {
   if (!gitlabGroup.value) return false
-  if (!students.value.length) return false
+  if (!teams.value.length) return false
   if (!patternIsValid.value) return false
 
   if (createStudentSubgroups.value && studentsWithoutGroup.value.length) {
@@ -455,7 +455,7 @@ const failedOperations = computed(() => creationResults.value.filter((result) =>
           />
 
           <p>
-            <strong>{{ students.length }}</strong> étudiant(s) dans la liste.
+            <strong>{{ teams.length }}</strong> étudiant(s) dans la liste.
           </p>
         </div>
       </section>
