@@ -79,8 +79,8 @@ const students = computed(() => {
   return [
     ...new Set(
       studentsText.value
-        .split(/[\s,;]+/)
-        .map((value) => value.trim())
+        .split("\n")
+        .map((line) => line.trim())
         .filter(Boolean),
     ),
   ]

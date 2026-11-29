@@ -228,7 +228,7 @@ export async function getProjectCommits(accessToken, projectPath, withStats=true
     }
 
     const pageCommits = await response.json()
-    console.log(pageCommits)
+
     commits.push(pageCommits)
     newPageExist = pageCommits.length === perPage
     page++

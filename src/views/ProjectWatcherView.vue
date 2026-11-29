@@ -102,6 +102,7 @@ const projectsLoading = ref(false)
 const projectsWithCommits = ref([])
 const loadedProjectCount = ref(0)
 
+
 const canLoad = computed(() => {
   if (!gitlabGroup.value) return false
   if (students.value.length === 0) return false
@@ -120,8 +121,12 @@ async function loadProjectsWithCommits() {
       10,
       async (repository) => {
         const projectPath = `${gitlabGroup.value.full_path}/${repository.name}`
-        const projectResult = await getProjectCommits(authStore.accessToken, projectPath)
-        console.log(projectResult)
+        const commits = await getProjectCommits(authStore.accessToken, projectPath)
+
+        return {
+          repository: repository.name,
+          commits
+        }
       },
       (completed) => {
         loadedProjectCount.value = completed
@@ -133,6 +138,16 @@ async function loadProjectsWithCommits() {
   } finally {
     projectsLoading.value = false
   }
+}
+
+
+function formatDate(dateStr) {
+  const date = new Date(dateStr);
+  return new Intl.DateTimeFormat("fr-BE", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Europe/Brussels",
+  }).format(date)
 }
 
 </script>
@@ -218,5 +233,62 @@ async function loadProjectsWithCommits() {
       <RepositoryPatternInput v-model="repositoryPattern" @validity-changed="patternChanged" />
     </section>
     <button :disabled="!canLoad" @click="loadProjectsWithCommits">Charger les projets</button>
+    <section v-if="projectsLoading || loadedProjectCount">
+      <h2>5. Dashboard des dépôts</h2>
+      <label>
+        Chargement des dépôts :
+        <progress :max="repositories.length" :value="loadedProjectCount">
+          {{ repositories.length / loadedProjectCount }} %
+        </progress>
+      </label>
+
+      <div v-for="repo in projectsWithCommits" :key="repo">
+        <h3>{{ repo.repository }}</h3>
+          <table>
+            <tr>
+              <th>Title</th>
+              <th>Auteur</th>
+              <th>Date</th>
+              <th>Identifiant</th>
+              <th>#+</th>
+              <th>#-</th>
+              <th>#total</th></tr>
+            <tr v-for="commit in repo.commits" :key="commit">
+              <td>{{ commit.title }}</td>
+              <td>{{ commit.author_name }}</td>
+              <td>{{ formatDate(commit.authored_date) }}</td>
+              <td><a :href="commit.web_url">{{ commit.short_id }}</a></td>
+              <td>{{ commit.stats.additions }}</td>
+              <td>{{ commit.stats.deletions }}</td>
+              <td>{{ commit.stats.total }}</td>
+            </tr>
+          </table>
+      </div>
+    </section>
   </BaseLayout>
 </template>
+
+<style scoped>
+table {
+  font-family: Arial, Helvetica, sans-serif;
+  border-collapse: collapse;
+  width: 100%;
+}
+
+td, th {
+  border: 1px solid #ddd;
+  padding: 8px;
+}
+
+tr:nth-child(even){background-color: #f2f2f2;}
+
+tr:hover {background-color: #ddd;}
+
+th {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  text-align: left;
+  background-color: #04AA6D;
+  color: white;
+}
+</style>
